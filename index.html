@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PEACE ROAD 2027 整合行動系統</title>
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      width: 100%;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 觸控與按壓回饋（支援單手與戴單車手套操作，同時保留順暢垂直滑動） */
+    .tap-btn, .big-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+    }
+    .tap-btn:active, .big-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 短視窗防擠壓保護（避免嵌在 Google Sites 較矮 iframe 中時，頂部/底部列遮住中間行程） */
+    @media (max-height: 520px) {
+      .embed-safe-header {
+        position: relative !important;
+      }
+      .embed-safe-nav {
+        position: sticky !important;
+        bottom: 0 !important;
+      }
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal-anim {
+      animation: fadeSlideUp 0.18s ease-out forwards;
+    }
+
+    /* 騎士導航版：陰雨／傍晚高對比深色儀表模式 */
+    body.dark-cockpit {
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+    body.dark-cockpit .cockpit-card {
+      background-color: #131b2e;
+      border-color: #273554;
+      color: #f8fafc;
+    }
+    body.dark-cockpit .cockpit-card-next {
+      background-color: #16233d;
+      border-color: #3b82f6;
+    }
+    body.dark-cockpit .cockpit-card-done {
+      background-color: #0e1726;
+      border-color: #1e3a2f;
+      opacity: 0.72;
+    }
+    body.dark-cockpit .cockpit-sub {
+      color: #94a3b8;
+    }
+    body.dark-cockpit .cockpit-note {
+      background-color: #1c2640;
+      border-color: #2d3c5e;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ========================================================================= -->
+  <!-- VIEW 1: 雙模式入口首頁（PORTAL）                                            -->
+  <!-- ========================================================================= -->
+  <div id="view-portal" class="min-h-[100dvh] w-full bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 text-white flex flex-col justify-between p-4 sm:p-8">
+    <!-- 頂部：專案徽章 ＋ 中／韓語系切換 -->
+    <div class="max-w-4xl w-full mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-emerald-500 flex items-center justify-center shadow-lg shrink-0">
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <circle cx="5.5" cy="17.5" r="3.5"></circle><circle cx="18.5" cy="17.5" r="3.5"></circle>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 6a1 1 0 100-2 1 1 0 000 2zm-3 11.5V14l-3-3 4-3 2 3h2"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold tracking-widest text-emerald-400 uppercase">2027.01.05 – 01.09</div>
+          <div id="p-brand" class="text-sm sm:text-base font-black tracking-tight">PEACE ROAD 2027</div>
+        </div>
+      </div>
+
+      <button onclick="toggleLanguage()" id="p-btn-lang" class="big-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-black text-amber-300 shadow">
+        한국어
+      </button>
+    </div>
+
+    <!-- 中央：主標題 ＋ 兩顆超大模式選擇按鈕 -->
+    <div class="max-w-4xl w-full mx-auto my-8 space-y-6 sm:space-y-8">
+      <div class="text-center space-y-2">
+        <span id="p-badge" class="inline-block px-3.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-xs sm:text-sm font-extrabold">
+          台中教會 → 基隆陰陽海｜5天 295 km｜20人車隊＋2部9人座
+        </span>
+        <h1 id="p-title" class="text-2xl sm:text-4xl font-black tracking-tight">請選擇您的操作模式</h1>
+        <p id="p-subtitle" class="text-sm sm:text-base text-slate-300 font-medium">
+          騎士請點左側進入手機車架導航版；總控請點右側進入筆電指揮管理系統
+        </p>
+      </div>
+
+      <!-- 兩顆超大切換按鈕 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        <!-- 大按鈕 1：騎士專用導航版（手機版） -->
+        <button onclick="enterView('rider')" class="big-btn group text-left rounded-3xl bg-gradient-to-br from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 p-6 sm:p-8 shadow-2xl border-2 border-emerald-300/80 flex flex-col justify-between min-h-[230px] sm:min-h-[270px]">
+          <div class="flex items-start justify-between gap-3">
+            <div class="w-16 h-16 rounded-2xl bg-slate-950/15 flex items-center justify-center text-4xl shadow-inner">
+              🚴
+            </div>
+            <span id="p-rider-tag" class="px-3 py-1 rounded-full bg-slate-950/20 text-slate-950 text-xs font-black">
+              📱 手機車架專用
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-2">
+            <h2 id="p-rider-title" class="text-2xl sm:text-3xl font-black tracking-tight">騎士專用導航版</h2>
+            <p id="p-rider-desc" class="text-sm sm:text-base font-bold text-slate-900/90 leading-relaxed">
+              Day 1～Day 5 超大按鈕一鍵切換、單站與全程 Google Maps 導航、日光／深色高對比與一鍵呼叫 2 號保母車。
+            </p>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-950/15 flex items-center justify-between font-black text-base">
+            <span id="p-rider-cta">立即進入導航畫面</span>
+            <span class="text-2xl transition-transform group-hover:translate-x-1">→</span>
+          </div>
+        </button>
+
+        <!-- 大按鈕 2：行動指揮系統（總控筆電版） -->
+        <button onclick="enterView('command')" class="big-btn group text-left rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 hover:from-blue-500 hover:to-indigo-600 text-white p-6 sm:p-8 shadow-2xl border-2 border-blue-400/70 flex flex-col justify-between min-h-[230px] sm:min-h-[270px]">
+          <div class="flex items-start justify-between gap-3">
+            <div class="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center text-4xl shadow-inner">
+              💻
+            </div>
+            <span id="p-cmd-tag" class="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black">
+              🖥️ 總控筆電管理
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-2">
+            <h2 id="p-cmd-title" class="text-2xl sm:text-3xl font-black tracking-tight">行動指揮系統</h2>
+            <p id="p-cmd-desc" class="text-sm sm:text-base font-bold text-blue-100 leading-relaxed">
+              總控 PIN 碼權限管理、打卡動態重算 ETA 與日落預警、雙車調度、站點現場註記、設定中心與一鍵複製 LINE 導航／戰報。
+            </p>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-white/20 flex items-center justify-between font-black text-base">
+            <span id="p-cmd-cta">進入總控指揮戰情室</span>
+            <span class="text-2xl transition-transform group-hover:translate-x-1">→</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 底部提示 -->
+    <div class="max-w-4xl w-full mx-auto text-center text-xs text-slate-400 font-medium">
+      <p id="p-footer">💡 兩大模式共用相同行程資料與中／韓雙語設定；進入後可隨時點擊左上角「🏠」返回切換模式。</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- VIEW 2: 騎士專用導航版（手機車架超大按鈕模式）                              -->
+  <!-- ========================================================================= -->
+  <div id="view-rider" class="hidden min-h-[100dvh] w-full pb-14">
+    <!-- 頂部固定導航列（含 Home + 工具鍵 + D1~D5 五格超大按鈕） -->
+    <header class="embed-safe-header sticky top-0 z-40 w-full bg-slate-900 text-white shadow-xl border-b-2 border-slate-700">
+      <div class="w-full max-w-2xl mx-auto px-3 pt-2.5 pb-3">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <!-- 返回首頁切換模式 -->
+            <button onclick="enterView('portal')" class="big-btn w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-lg flex items-center justify-center shrink-0" title="返回模式選擇">
+              🏠
+            </button>
+            <div class="min-w-0">
+              <h1 id="r-title" class="text-sm sm:text-base font-black tracking-tight truncate">PEACE ROAD 騎士導航</h1>
+              <p id="r-sub" class="text-[11px] font-bold text-emerald-300 truncate">台中 → 基隆陰陽海｜車架專用</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="toggleRiderTheme()" id="r-btn-theme" class="big-btn w-10 h-10 rounded-xl bg-slate-800 border border-slate-600 text-lg flex items-center justify-center" title="切換日光/深色模式">
+              ☀️
+            </button>
+            <button onclick="toggleLanguage()" id="r-btn-lang" class="big-btn h-10 px-3 rounded-xl bg-slate-800 border border-slate-600 text-xs font-black text-amber-300">
+              한국어
+            </button>
+            <button onclick="openSosModal()" class="big-btn h-10 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1 shadow">
+              <span>📞</span>
+              <span id="r-sos-btn">求救</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Day 1 ~ Day 5 超大五格切換按鈕 -->
+        <div id="r-day-grid" class="grid grid-cols-5 gap-1.5"></div>
+      </div>
+    </header>
+
+    <!-- 騎士版主內容（滿版全螢幕單欄，支援手指順暢往下捲動） -->
+    <main class="w-full max-w-2xl mx-auto px-3 pt-3.5 space-y-3.5">
+      <section class="cockpit-card bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="r-day-pill" class="px-2.5 py-0.5 rounded-lg bg-blue-600 text-white text-xs font-black">Day 1</span>
+              <span id="r-day-date" class="text-sm font-extrabold cockpit-sub text-slate-600">1/5（二）</span>
+            </div>
+            <h2 id="r-day-title" class="text-lg sm:text-xl font-black mt-1 leading-snug">台中教會 → 苗栗西湖柚子家</h2>
+            <p id="r-day-meta" class="text-xs sm:text-sm font-bold cockpit-sub text-slate-500 mt-1">領騎：陳緯綸｜總里程 71.0 km</p>
+          </div>
+          <div class="text-right shrink-0 bg-blue-50 border border-blue-200 rounded-xl px-3 py-1.5">
+            <div id="r-progress-lbl" class="text-[10px] font-extrabold text-blue-700">今日進度</div>
+            <div id="r-day-progress" class="text-lg font-black text-blue-900 leading-tight">0 / 7</div>
+          </div>
+        </div>
+
+        <a id="r-btn-full-route" href="#" target="_blank" rel="noopener noreferrer" class="big-btn mt-3.5 w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-base font-black flex items-center justify-center gap-2 shadow-md">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+          </svg>
+          <span id="r-full-route-lbl">一鍵開啟本日全程導航 (Google Maps)</span>
+        </a>
+      </section>
+
+      <!-- 各站點超大導航卡片清單 -->
+      <div id="r-notice" class="hidden mb-3 rounded-2xl bg-amber-100 border-2 border-amber-400 px-4 py-3 text-sm font-extrabold text-amber-950 whitespace-pre-wrap"></div>
+      <section id="r-stops-container" class="space-y-3.5"></section>
+
+      <!-- 重設今日已到達紀錄 -->
+      <div class="pt-2 text-center">
+        <button id="r-btn-reset-day" onclick="handleRiderResetDay()" class="big-btn px-4 py-2.5 rounded-xl bg-slate-200 text-slate-600 text-xs font-extrabold">
+          ↺ 清除本日「已到達」勾選紀錄
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- VIEW 3: 行動指揮管理系統（總控筆電戰情室）                                  -->
+  <!-- ========================================================================= -->
+  <div id="view-command" class="hidden min-h-[100dvh] w-full bg-slate-100 text-slate-900 pb-24 lg:pb-8">
+    <!-- TOP COMMAND HEADER -->
+    <header class="embed-safe-header sticky top-0 z-40 w-full bg-slate-900 text-white shadow-lg border-b border-slate-700">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Home + Brand & Title -->
+          <div class="flex items-center gap-2 min-w-0">
+            <button onclick="enterView('portal')" class="tap-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-base flex items-center justify-center shrink-0" title="返回模式選擇">
+              🏠
+            </button>
+            <div class="min-w-0">
+              <h1 id="c-app-title" class="text-sm sm:text-base font-extrabold tracking-tight truncate">PEACE ROAD 2027 行動指揮系統</h1>
+              <p id="c-app-subtitle" class="text-[11px] sm:text-xs text-slate-300 truncate">台中 → 基隆陰陽海｜20人車隊＋2部9人座</p>
+            </div>
+          </div>
+
+          <!-- Right Controls: Role Lock + Settings + Language -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="c-btn-role-toggle" onclick="handleRoleClick()" class="tap-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 border shadow-sm">
+              <span id="c-role-icon">🔒</span>
+              <span id="c-role-label">騎車唯讀</span>
+            </button>
+
+            <button id="c-btn-open-settings" onclick="openSettingsModal()" class="hidden tap-btn px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm" title="總控設定中心">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              </svg>
+              <span id="c-lbl-settings" class="hidden sm:inline">設定</span>
+            </button>
+
+            <button id="c-btn-lang-toggle" onclick="toggleLanguage()" class="tap-btn px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-300">
+              한국어
+            </button>
+          </div>
+        </div>
+
+        <!-- Day Selector Pills & Quick KPI -->
+        <div class="mt-2.5 pt-2 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div id="c-day-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          <div class="hidden sm:flex items-center justify-end gap-2 text-xs text-slate-300 shrink-0">
+            <span id="c-kpi-lead-rider" class="font-semibold">領騎：陳緯綸</span>
+            <span class="text-slate-600">|</span>
+            <span id="c-kpi-distance" class="font-bold text-amber-300">71.0 km</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sunset / Delay Alert Banner -->
+      <div id="c-sunset-banner" class="hidden bg-rose-600 text-white px-4 py-2 text-xs sm:text-sm font-bold text-center shadow-inner">
+        ⚠️ 預估抵達時間逼近 1 月日落 (17:20)！請評估由 2 號保母車協助收容疲累隊員或縮短休息時間。
+      </div>
+    </header>
+
+    <!-- MAIN COMMAND WORKSPACE -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-5 pt-4">
+      <div id="c-notice" class="hidden mb-3 rounded-2xl bg-amber-100 border-2 border-amber-400 px-4 py-3 text-sm font-extrabold text-amber-950 whitespace-pre-wrap"></div>
+      <button id="c-btn-notice" onclick="openNoticeModal()" class="hidden tap-btn w-full mb-3 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow">📢 發布／修改今日公告</button>
+      <!-- Day Summary Card -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-4 mb-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="c-day-badge" class="px-2.5 py-0.5 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold">Day 1</span>
+              <span id="c-day-date" class="text-xs font-bold text-slate-500">1/5（二）</span>
+              <span id="c-delay-pill" class="px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">準時行進中</span>
+            </div>
+            <h2 id="c-day-route-title" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">台中教會 → 台1線海線 → 苗栗西湖柚子家</h2>
+            <p id="c-day-meta" class="text-xs text-slate-500 mt-0.5">領騎：陳緯綸｜早餐：台中教會幫忙買</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-center">
+              <div id="c-lbl-eta-finish" class="text-[10px] font-bold text-slate-500 uppercase">預計抵達終點</div>
+              <div id="c-kpi-eta-finish" class="text-base sm:text-lg font-black text-slate-900 leading-tight">14:40</div>
+            </div>
+
+            <button id="c-btn-copy-line-report" onclick="copyLineReport()" class="hidden tap-btn px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-sm">
+              <span>📋</span>
+              <span id="c-lbl-copy-report">複製 LINE 戰報</span>
+            </button>
+
+            <button id="c-btn-quick-checkin" onclick="openNextCheckIn()" class="hidden tap-btn px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>
+              <span id="c-lbl-quick-checkin">下一站打卡</span>
+            </button>
+
+            <div id="c-rider-readonly-notice" class="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 flex items-center gap-1.5">
+              <span>👁️</span>
+              <span id="c-lbl-rider-notice">騎車唯讀模式（點右上角鎖頭解鎖總控）</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2-Column Command Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- LEFT (7/12): TIMELINE -->
+        <section id="c-panel-timeline" class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 id="c-hdr-timeline" class="text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+              <span>📍</span><span>今日行程時間軸與站點管理</span>
+            </h3>
+            <span id="c-progress-counter" class="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">0 / 7 站</span>
+          </div>
+          <div id="c-timeline-list" class="space-y-3"></div>
+        </section>
+
+        <!-- RIGHT (5/12): VANS + INCIDENTS & CONTACTS -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- MODULE C: TWO 9-SEATER VANS -->
+          <section id="c-panel-vans" class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 id="c-hdr-vans" class="text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+                <span>🚐</span><span>雙車調度與一鍵導航（2部9人座）</span>
+              </h3>
+            </div>
+
+            <!-- Van 1 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h4 id="c-van1-title" class="text-sm font-extrabold text-slate-900">1號 前導支援車（9人座）</h4>
+                  </div>
+                  <p id="c-van1-role" class="text-xs text-slate-500 mt-0.5">任務：提前抵達搶停車位、備妥補給物資</p>
+                </div>
+                <span id="c-van1-status-badge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-100 text-emerald-800 shrink-0">移動中</span>
+              </div>
+
+              <div class="mt-3 space-y-2.5">
+                <div>
+                  <label id="c-lbl-van1-target" class="block text-[11px] font-bold text-slate-500 mb-1">目標會合站點</label>
+                  <div class="flex gap-2">
+                    <select id="c-van1-stop-select" onchange="updateVanStop('van1', this.value)" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold text-slate-800"></select>
+                    <button onclick="navigateVan('van1')" class="tap-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1 shrink-0 shadow-sm">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                      <span class="c-lbl-nav-short">導航</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="c-van1-admin-controls" class="hidden grid grid-cols-3 gap-1.5 pt-1">
+                  <button onclick="setVanStatus('van1', 'moving')" class="c-van1-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="moving">移動中</button>
+                  <button onclick="setVanStatus('van1', 'arrived')" class="c-van1-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="arrived">已抵達佔位</button>
+                  <button onclick="setVanStatus('van1', 'ready')" class="c-van1-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="ready">補給就緒</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Van 2 (2號 保母車) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <h4 id="c-van2-title" class="text-sm font-extrabold text-slate-900">2號 保母車（9人座）</h4>
+                  </div>
+                  <p id="c-van2-role" class="text-xs text-slate-500 mt-0.5">任務：緊跟車隊後方、收容體力不支學生與故障車</p>
+                </div>
+                <span id="c-van2-status-badge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-amber-100 text-amber-800 shrink-0">押後跟隨</span>
+              </div>
+
+              <div class="mt-3 space-y-2.5">
+                <div>
+                  <label id="c-lbl-van2-target" class="block text-[11px] font-bold text-slate-500 mb-1">目標會合站點</label>
+                  <div class="flex gap-2">
+                    <select id="c-van2-stop-select" onchange="updateVanStop('van2', this.value)" class="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold text-slate-800"></select>
+                    <button onclick="navigateVan('van2')" class="tap-btn px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold flex items-center gap-1 shrink-0 shadow-sm">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                      <span class="c-lbl-nav-short">導航</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                      <div id="c-lbl-van2-riders" class="text-[11px] font-bold text-amber-900">車上收容學生</div>
+                      <div class="text-lg font-black text-amber-700"><span id="c-van2-riders-count">0</span> <span class="text-xs font-bold c-lbl-unit-person">人</span></div>
+                    </div>
+                    <div class="c-van2-counter-btns hidden flex items-center gap-1">
+                      <button onclick="adjustVan2Counter('riders', -1)" class="tap-btn w-7 h-7 rounded-lg bg-white border border-amber-300 text-amber-800 font-black text-sm">-</button>
+                      <button onclick="adjustVan2Counter('riders', 1)" class="tap-btn w-7 h-7 rounded-lg bg-amber-600 text-white font-black text-sm">+</button>
+                    </div>
+                  </div>
+
+                  <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+                    <div>
+                      <div id="c-lbl-van2-bikes" class="text-[11px] font-bold text-slate-700">載運故障單車</div>
+                      <div class="text-lg font-black text-slate-800"><span id="c-van2-bikes-count">0</span> <span class="text-xs font-bold c-lbl-unit-bike">台</span></div>
+                    </div>
+                    <div class="c-van2-counter-btns hidden flex items-center gap-1">
+                      <button onclick="adjustVan2Counter('bikes', -1)" class="tap-btn w-7 h-7 rounded-lg bg-white border border-slate-300 text-slate-700 font-black text-sm">-</button>
+                      <button onclick="adjustVan2Counter('bikes', 1)" class="tap-btn w-7 h-7 rounded-lg bg-slate-800 text-white font-black text-sm">+</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="c-van2-admin-controls" class="hidden grid grid-cols-3 gap-1.5 pt-1">
+                  <button onclick="setVanStatus('van2', 'following')" class="c-van2-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="following">押後跟隨</button>
+                  <button onclick="setVanStatus('van2', 'pickup')" class="c-van2-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="pickup">路邊收容中</button>
+                  <button onclick="setVanStatus('van2', 'arrived')" class="c-van2-st-btn tap-btn py-2 rounded-xl text-xs font-bold border" data-st="arrived">已抵會合點</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- MODULE D: INCIDENTS & CONTACTS -->
+          <section id="c-panel-incidents" class="space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 id="c-hdr-incidents" class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <span>🚨</span><span>突發狀況紀錄</span>
+                </h3>
+                <button id="c-btn-report-incident" onclick="openIncidentModal()" class="hidden tap-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1 shadow-sm">
+                  <span>＋</span><span id="c-lbl-report-inc">通報突發狀況</span>
+                </button>
+              </div>
+              <div id="c-incident-list" class="space-y-2"></div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 id="c-hdr-contacts" class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <span>📞</span><span>緊急聯絡簿（一鍵撥號）</span>
+                </h3>
+              </div>
+              <div id="c-contacts-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- MOBILE BOTTOM NAV (COMMAND VIEW ONLY) -->
+    <nav class="embed-safe-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+      <div class="grid grid-cols-3 h-16">
+        <button onclick="switchMobileTab('timeline')" id="c-mob-tab-timeline" class="tap-btn flex flex-col items-center justify-center gap-0.5 text-blue-600 font-extrabold text-xs">
+          <span class="text-lg">📍</span><span id="c-mob-lbl-timeline">進度時間軸</span>
+        </button>
+        <button onclick="switchMobileTab('vans')" id="c-mob-tab-vans" class="tap-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-xs">
+          <span class="text-lg">🚐</span><span id="c-mob-lbl-vans">雙車與導航</span>
+        </button>
+        <button onclick="switchMobileTab('incidents')" id="c-mob-tab-incidents" class="tap-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold text-xs relative">
+          <span class="text-lg">🚨</span><span id="c-mob-lbl-incidents">狀況與急救</span>
+          <span id="c-mob-inc-badge" class="hidden absolute top-1.5 right-6 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SHARED MODALS                                                             -->
+  <!-- ========================================================================= -->
+
+  <!-- MODAL: RIDER SOS -->
+  <div id="modal-sos" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="modal-anim bg-white text-slate-900 rounded-3xl shadow-2xl w-full max-w-md p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="r-sos-title" class="text-lg font-black text-rose-700">📞 緊急聯絡與支援車撥號</h3>
+        <button onclick="closeModal('modal-sos')" class="big-btn w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-black text-lg">✕</button>
+      </div>
+      <p id="r-sos-desc" class="text-xs font-bold text-slate-500">若遇爆胎、體力不支或迷路，請先停靠路邊安全處再點擊撥打：</p>
+      <div id="r-sos-list" class="space-y-2.5 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN PIN UNLOCK -->
+  <div id="modal-pin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-anim bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">🔐 解鎖總控權限</h3>
+        <button onclick="closeModal('modal-pin')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">請輸入總控密碼以開啟編輯、打卡、註記與設定功能。</p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="20" class="w-full text-center tracking-[0.5em] text-xl font-black rounded-xl border border-slate-300 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="••••" onkeydown="if(event.key==='Enter') verifyPin()">
+      <p id="pin-error" class="hidden text-xs font-bold text-rose-600 text-center">密碼錯誤，請重新輸入</p>
+      <button onclick="verifyPin()" class="tap-btn w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow">確認解鎖</button>
+    </div>
+  </div>
+
+  <!-- MODAL: STOP CHECK-IN -->
+  <div id="modal-checkin" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-anim bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span id="ci-stop-type" class="text-[11px] font-extrabold text-blue-600 uppercase">休息點 1</span>
+          <h3 id="ci-stop-name" class="text-base font-extrabold text-slate-900">站點名稱</h3>
+        </div>
+        <button onclick="closeModal('modal-checkin')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-500">原訂抵達時間</span>
+        <span id="ci-planned-time" class="font-black text-slate-800 text-sm">08:05</span>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1.5">實際抵達時間（將自動推算後續站點 ETA）</label>
+        <input id="ci-time-input" type="time" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-lg font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <div class="grid grid-cols-4 gap-1.5">
+        <button onclick="setCheckInNow()" class="tap-btn py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-extrabold">現在時間</button>
+        <button onclick="setCheckInOffset(0)" class="tap-btn py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">準時</button>
+        <button onclick="setCheckInOffset(15)" class="tap-btn py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-extrabold">+15分</button>
+        <button onclick="setCheckInOffset(30)" class="tap-btn py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold">+30分</button>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="clearStopCheckIn()" class="tap-btn px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-extrabold">清除打卡</button>
+        <button onclick="saveStopCheckIn()" class="tap-btn flex-1 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow">儲存並重算時程</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: STOP FIELD NOTE -->
+  <div id="modal-note" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-anim bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-extrabold text-amber-600">📌 總控現場註記</span>
+          <h3 id="note-stop-name" class="text-base font-extrabold text-slate-900">站點名稱</h3>
+        </div>
+        <button onclick="closeModal('modal-note')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+        <div class="text-[11px] font-bold text-slate-400 mb-0.5">原訂固定路線／補給說明：</div>
+        <div id="note-fixed-text" class="text-xs text-slate-700 leading-relaxed"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-amber-800 mb-1.5">新增或編輯現場註記（全隊手機都看得到，韓文自動翻譯）</label>
+        <textarea id="note-textarea" rows="3" class="w-full rounded-xl border border-amber-300 bg-amber-50/40 p-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" placeholder="例：今日海風強，集合改停超商右側騎樓躲風，熱薑茶已備妥！"></textarea>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="clearStopNote()" class="tap-btn px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-extrabold">清除註記</button>
+        <button onclick="saveStopNote()" class="tap-btn flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow">儲存現場註記</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORT INCIDENT -->
+  <div id="modal-incident" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-anim bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="inc-modal-title" class="text-base font-extrabold text-rose-700">🚨 通報突發狀況</h3>
+        <button onclick="closeModal('modal-incident')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+
+      <div>
+        <label id="inc-lbl-type" class="block text-xs font-bold text-slate-600 mb-1.5">狀況類型</label>
+        <div id="inc-type-grid" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <div>
+        <label id="inc-lbl-stop" class="block text-xs font-bold text-slate-600 mb-1">發生路段／鄰近站點</label>
+        <select id="inc-stop-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-800 bg-slate-50"></select>
+      </div>
+
+      <div>
+        <label id="inc-lbl-note" class="block text-xs font-bold text-slate-600 mb-1">補充說明（學生姓名／位置／需求）</label>
+        <textarea id="inc-note-input" rows="2" class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" placeholder="例：後輪爆胎，2號保母車已停靠路邊換胎..."></textarea>
+      </div>
+
+      <button onclick="submitIncident()" id="inc-btn-submit" class="tap-btn w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold shadow">送出狀況紀錄</button>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN SETTINGS CENTER -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="modal-anim bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-extrabold">⚙️ 總控設定與行程資料維護中心（SSOT 連動引擎）</h3>
+          <p class="text-[11px] text-slate-300">編輯 9 天總表或 5 天站點後，自動連動更新騎士導航版、指揮系統與 Google My Maps</p>
+        </div>
+        <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold shrink-0">✕</button>
+      </div>
+
+      <div class="flex border-b border-slate-200 bg-slate-50 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="switchSettingsTab('logistics')" id="set-tab-logistics" class="set-tab-btn px-3.5 py-3 text-xs font-extrabold border-b-2 border-blue-600 text-blue-700 whitespace-nowrap">1. 9天總表維護</button>
+        <button onclick="switchSettingsTab('stops')" id="set-tab-stops" class="set-tab-btn px-3.5 py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 whitespace-nowrap">2. 5天站點與GPS</button>
+        <button onclick="switchSettingsTab('excel')" id="set-tab-excel" class="set-tab-btn px-3.5 py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 whitespace-nowrap">3. Excel雙向與MyMaps</button>
+        <button onclick="switchSettingsTab('contacts')" id="set-tab-contacts" class="set-tab-btn px-3.5 py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 whitespace-nowrap">4. 緊急聯絡簿</button>
+        <button onclick="switchSettingsTab('system')" id="set-tab-system" class="set-tab-btn px-3.5 py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 whitespace-nowrap">5. 密碼與備份</button>
+      </div>
+
+      <div id="settings-body" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4"></div>
+
+      <div class="border-t border-slate-200 px-5 py-3 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span class="text-[11px] font-bold text-slate-500">💡 修改會自動寫回 Google 試算表，騎士重整或一分鐘內即可看到</span>
+        <button onclick="closeModal('modal-settings')" class="tap-btn px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold">完成關閉</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <div id="modal-time" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold">🕒 改時間</h3>
+        <button onclick="closeModal('modal-time')" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
+      <div id="time-stop-name" class="text-sm font-bold text-slate-600"></div>
+      <input id="time-input" type="time" class="w-full text-center text-3xl font-black rounded-xl border border-slate-300 py-3" />
+      <div class="grid grid-cols-4 gap-2"><button onclick="nudgeTime(-15)" class="tap-btn py-3 rounded-xl bg-slate-100 text-sm font-extrabold">-15 分</button><button onclick="nudgeTime(-5)" class="tap-btn py-3 rounded-xl bg-slate-100 text-sm font-extrabold">-5 分</button><button onclick="nudgeTime(5)" class="tap-btn py-3 rounded-xl bg-slate-100 text-sm font-extrabold">+5 分</button><button onclick="nudgeTime(15)" class="tap-btn py-3 rounded-xl bg-slate-100 text-sm font-extrabold">+15 分</button></div>
+      <label class="flex items-center gap-3 text-sm font-extrabold py-1"><input id="time-cascade" type="checkbox" class="w-6 h-6" checked />後面各站一起順移</label>
+      <button onclick="saveTime()" class="tap-btn w-full py-4 rounded-xl bg-indigo-600 text-white text-base font-black">儲存</button>
+    </div>
+  </div>
+
+  <div id="modal-notice" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between"><h3 class="text-base font-extrabold">📢 <span id="notice-day"></span> 公告</h3>
+        <button onclick="closeModal('modal-notice')" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
+      <textarea id="notice-textarea" rows="4" class="w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-base" placeholder="例：北海岸風大，07:45 全員穿雨衣集合"></textarea>
+      <div class="flex gap-2"><button onclick="saveNotice(true)" class="tap-btn px-4 py-4 rounded-xl bg-slate-100 text-slate-600 text-sm font-extrabold">撤下</button>
+      <button onclick="saveNotice(false)" class="tap-btn flex-1 py-4 rounded-xl bg-amber-500 text-white text-base font-black">送出公告</button></div>
+    </div>
+  </div>
+
+  <button id="sync-bar" onclick="refresh()" class="hidden"></button>
+
+  <div id="gate" class="hidden fixed inset-0 z-[70] bg-slate-950 flex items-center justify-center p-6">
+    <form onsubmit="submitGate(event)" class="w-full max-w-sm space-y-4 text-center">
+      <div class="text-2xl font-black text-white">🚴 PEACE ROAD 2027</div>
+      <p class="text-sm font-bold text-slate-300">請輸入隊伍通行碼<br />팀 암호를 입력하세요</p>
+      <input id="gate-input" type="password" autocomplete="off" class="w-full text-center text-xl font-black rounded-xl border border-slate-600 bg-white text-slate-900 py-3" />
+      <p id="gate-msg" class="text-xs font-bold text-amber-300"></p>
+      <button type="submit" class="w-full py-4 rounded-xl bg-emerald-500 text-slate-950 text-base font-black">進入 / 입장</button>
+    </form>
+  </div>
+
+  <!-- SHARED TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-extrabold border border-slate-700 max-w-[90vw] text-center"></div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="sync.js"></script>
+  <script src="extra.js"></script>
+</body>
+</html>
