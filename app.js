@@ -2,7 +2,7 @@ const I18N = {
       zh: {
         langBtn: "한국어",
         // Portal
-        pBadge: "台中教會 → 基隆陰陽海｜5天 295 km｜20人車隊＋2部9人座",
+        pBadge: "台中教會 → 基隆陰陽海｜5天 304 km｜20人車隊＋2部9人座",
         pTitle: "請選擇您的操作模式",
         pSubtitle: "騎士請點左側進入手機車架導航版；總控請點右側進入筆電指揮管理系統",
         pRiderTag: "📱 手機車架專用",
@@ -19,7 +19,7 @@ const I18N = {
         rSub: "台中 → 基隆陰陽海｜車架專用",
         rSosBtn: "求救",
         rProgressLbl: "今日進度",
-        rFullRouteBtn: "一鍵開啟本日全程導航 (Google Maps)",
+        rFullRouteBtn: "本日總路線地圖 (Google Maps)",
         rDistPrefix: "總里程 ",
         rNavBtn: "開始導航到這站",
         rNextBadge: "👉 下一站目標",
@@ -115,7 +115,7 @@ const I18N = {
       kr: {
         langBtn: "繁體中文",
         // Portal
-        pBadge: "타이중 교회 → 지룽 음양해 | 5일 295 km | 20명 대열 + 9인승 2대",
+        pBadge: "타이중 교회 → 지룽 음양해 | 5일 304 km | 20명 대열 + 9인승 2대",
         pTitle: "사용 모드를 선택하세요",
         pSubtitle: "라이더는 왼쪽 모바일 거치대 내비게이션, 총괄 관리자는 오른쪽 지휘 시스템을 선택하세요",
         pRiderTag: "📱 모바일 거치대 전용",
@@ -132,7 +132,7 @@ const I18N = {
         rSub: "타이중 → 지룽 음양해 | 거치대 전용",
         rSosBtn: "비상",
         rProgressLbl: "금일 진행",
-        rFullRouteBtn: "금일 전체 코스 길안내 (Google Maps)",
+        rFullRouteBtn: "오늘 전체 코스 지도 (Google Maps)",
         rDistPrefix: "총 거리 ",
         rNavBtn: "이 지점으로 길안내 시작",
         rNextBadge: "👉 다음 목표 지점",
@@ -349,14 +349,8 @@ let riderResetArmed = false;
 
       renderNotices();
 
-      // Full-day cycling route link
-      const count = dayObj.cycleStopCount || dayObj.stops.length;
-      const cycleStops = dayObj.stops.slice(0, count);
-      const origin = `${cycleStops[0].lat},${cycleStops[0].lng}`;
-      const destination = `${cycleStops[cycleStops.length - 1].lat},${cycleStops[cycleStops.length - 1].lng}`;
-      const waypoints = cycleStops.slice(1, -1).map(s => `${s.lat},${s.lng}`).join("|");
-      document.getElementById("r-btn-full-route").href =
-        `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}${waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ""}`;
+      // 當日總路線地圖
+      document.getElementById("r-btn-full-route").href = dayRouteUrl(dayObj);
 
       // Render stop cards
       const nextIndex = dayObj.stops.findIndex(s => !state.riderDoneStops[s.id]);
@@ -367,7 +361,7 @@ let riderResetArmed = false;
         const stopName = isZh ? stop.nameZh : stop.nameKr;
         const stopNote = isZh ? stop.noteZh : stop.noteKr;
         const fieldNote = state.stopNotes[stop.id];
-        const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+        const navUrl = mapDir(stop);
 
         const cardStyle = isDone
           ? "cockpit-card cockpit-card-done bg-slate-50 border-emerald-300 opacity-80"
@@ -414,6 +408,8 @@ let riderResetArmed = false;
             </p>
 
             ${adminNoteHtml}
+
+            ${legLink(stop, "big-btn mt-3 w-full py-3 rounded-2xl border-2 border-blue-300 bg-blue-50 text-blue-800 text-sm font-black flex items-center justify-center")}
 
             <div class="mt-3.5 flex items-stretch gap-2">
               <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="big-btn flex-1 py-4 px-4 rounded-2xl ${navBtnStyle} text-base sm:text-lg font-black flex items-center justify-center gap-2">
@@ -504,6 +500,18 @@ let riderResetArmed = false;
     function getNowHHMM() {
       const d = new Date();
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    // 地圖：座標依路線文件標定，一律用單車模式
+    const mapPoint = s => `${s.lat},${s.lng}`;
+    const mapDir = s => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapPoint(s))}&travelmode=bicycling`;
+    const safeUrl = u => /^https:\/\//.test(u || "") ? u : "";
+    const legLink = (s, cls) => safeUrl(s.legUrl) ? `<a href="${escapeHtml(s.legUrl)}" target="_blank" rel="noopener noreferrer" class="${cls}">🗺️ ${state.lang === "kr" ? "이 구간 코스 지도" : "本段路線圖（上一站 → 本站）"}</a>` : "";
+    function dayRouteUrl(dayObj) {
+      if (safeUrl(dayObj.routeUrl)) return dayObj.routeUrl;
+      const list = dayObj.stops.slice(0, dayObj.cycleStopCount || dayObj.stops.length);
+      const waypoints = list.slice(1, -1).map(mapPoint).join("|");
+      return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(mapPoint(list[0]))}&destination=${encodeURIComponent(mapPoint(list[list.length - 1]))}${waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : ""}&travelmode=bicycling`;
     }
 
     function getActiveDayObj() {
@@ -639,6 +647,10 @@ let riderResetArmed = false;
       sunsetEl.textContent = t("sunsetWarning");
       sunsetEl.classList.toggle("hidden", !sch.sunsetRisk);
 
+      const routeBtn = document.getElementById("c-btn-day-route");
+      routeBtn.href = dayRouteUrl(dayObj);
+      routeBtn.textContent = `🗺️ ${t("rFullRouteBtn")}`;
+
       renderCmdTimeline(dayObj, sch, isAdmin);
       renderCmdVans(dayObj, isAdmin);
       renderCmdIncidents(isAdmin);
@@ -656,7 +668,7 @@ let riderResetArmed = false;
         const stopName = isZh ? stop.nameZh : stop.nameKr;
         const stopNote = isZh ? stop.noteZh : stop.noteKr;
         const fieldNote = state.stopNotes[stop.id];
-        const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+        const mapUrl = mapDir(stop);
 
         const cardBorder = isDone
           ? "border-emerald-300 bg-emerald-50/40"
@@ -751,6 +763,7 @@ let riderResetArmed = false;
 
             <p class="mt-2 text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 leading-relaxed">${escapeHtml(stopNote)}</p>
             ${fieldNoteHtml}
+            ${legLink(stop, "tap-btn mt-2 w-full py-2.5 rounded-xl border border-blue-300 bg-blue-50 text-blue-800 text-xs font-extrabold flex items-center justify-center")}
             ${actionsHtml}
           </div>
         `;
@@ -1028,7 +1041,7 @@ let riderResetArmed = false;
       const dayObj = getActiveDayObj();
       const stop = dayObj.stops.find(s => s.id === state.vans[vanKey].stopId) || dayObj.stops[0];
       if (!stop) return;
-      window.open(`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`, "_blank", "noopener,noreferrer");
+      window.open(mapDir(stop), "_blank", "noopener,noreferrer");
     }
 
     function openIncidentModal() {
@@ -1107,7 +1120,7 @@ let riderResetArmed = false;
       const stopNote = isZh ? stop.noteZh : stop.noteKr;
       const leadName = isZh ? dayObj.leadZh : dayObj.leadKr;
       const fieldNote = state.stopNotes[stop.id];
-      const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`;
+      const navUrl = mapDir(stop);
 
       const lines = [];
       if (isZh) {
@@ -1315,6 +1328,11 @@ let riderResetArmed = false;
             <div><label class="block text-[10px] font-bold text-blue-800">本日路線標題（韓文）</label><input value="${escapeHtml(dayObj.titleKr)}" onchange="updateDayField(${dayIdx}, 'titleKr', this.value)" class="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs" /></div>
           </div>
 
+          <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+            <label class="block text-[10px] font-bold text-indigo-800">本日總路線地圖連結（改過站點後請換新連結；清空則依站點自動產生）</label>
+            <input value="${escapeHtml(dayObj.routeUrl || "")}" onchange="updateDayField(${dayIdx}, 'routeUrl', this.value.trim())" class="w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs" />
+          </div>
+
           <div class="space-y-3">
             ${dayObj.stops.map((s, sIdx) => `
               <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50 space-y-2.5">
@@ -1337,6 +1355,9 @@ let riderResetArmed = false;
                   <div><label class="block text-[10px] font-bold text-slate-500">原訂時間</label><input type="time" value="${s.planned}" onchange="updateStopField(${sIdx}, 'planned', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" /></div>
                   <div><label class="block text-[10px] font-bold text-slate-500">停留分鐘</label><input type="number" min="0" value="${s.stay}" onchange="updateStopField(${sIdx}, 'stay', Number(this.value))" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold" /></div>
                 </div>
+
+                <div><label class="block text-[10px] font-bold text-slate-500">地址（供顯示與匯出；導航用座標）</label><input value="${escapeHtml(s.address || "")}" onchange="updateStopField(${sIdx}, 'address', this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs" /></div>
+                <div><label class="block text-[10px] font-bold text-slate-500">本段路線圖連結（上一站 → 本站）</label><input value="${escapeHtml(s.legUrl || "")}" onchange="updateStopField(${sIdx}, 'legUrl', this.value.trim())" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs" /></div>
 
                 <!-- 智慧 GPS 貼上解析列 -->
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-white p-2.5 rounded-xl border border-emerald-200">
@@ -1519,6 +1540,7 @@ let riderResetArmed = false;
     function updateStopField(stopIdx, field, val) {
       const day = getActiveDayObj();
       day.stops[stopIdx][field] = val;
+      if (field === "lat" || field === "lng") day.stops[stopIdx].legUrl = "";
       if (field === "planned" && stopIdx === 0) {
         const item = state.logistics9Days.find(l => l.dayId === day.dayId);
         if (item) item.departTime = val;
@@ -1592,6 +1614,7 @@ let riderResetArmed = false;
       const stop = getActiveDayObj().stops[stopIdx];
       stop.lat = parsed.lat;
       stop.lng = parsed.lng;
+      stop.legUrl = "";
       saveState(); renderCommand(); renderSettingsTab();
       showToast(`✅ 已成功解析座標：${parsed.lat}, ${parsed.lng}`);
     }
@@ -1760,6 +1783,7 @@ let riderResetArmed = false;
                 nameZh: String(row["地點名稱"] || "未命名站點").trim(),
                 nameKr: matchedOld ? matchedOld.nameKr : String(row["地點名稱"] || "").trim(),
                 address: String(row["地址/位置"] || "").trim() === String(row["地點名稱"] || "").trim() ? (matchedOld?.address || "") : String(row["地址/位置"] || "").trim(),
+                legUrl: matchedOld?.legUrl || "",
                 planned,
                 stay: Number(row["停留分鐘"]) || 0,
                 lat: isNaN(lat) ? (matchedOld ? matchedOld.lat : 25.033) : lat,

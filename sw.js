@@ -1,5 +1,5 @@
 // 離線用：自家檔案「先網路、失敗用快取」，CDN 資源「先快取」。資料 (POST) 不經過這裡。
-const CACHE = "pr5-shell-v1";
+const CACHE = "pr6-shell-v1";
 const SHELL = ["./", "index.html", "app.js", "sync.js", "extra.js", "config.js", "manifest.json"];
 const CDN = [
   "https://cdn.tailwindcss.com/",
