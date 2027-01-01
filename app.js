@@ -409,7 +409,7 @@ let riderResetArmed = false;
 
             ${adminNoteHtml}
 
-            ${legLink(stop, "big-btn mt-3 w-full py-3 rounded-2xl border-2 border-blue-300 bg-blue-50 text-blue-800 text-sm font-black flex items-center justify-center")}
+            ${legLink(stop, "big-btn mt-3 w-full py-3 rounded-2xl border-2 border-yellow-300 bg-yellow-100 text-red-600 text-sm font-black flex items-center justify-center")}
 
             <div class="mt-3.5 flex items-stretch gap-2">
               <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="big-btn flex-1 py-4 px-4 rounded-2xl ${navBtnStyle} text-base sm:text-lg font-black flex items-center justify-center gap-2">
@@ -763,7 +763,7 @@ let riderResetArmed = false;
 
             <p class="mt-2 text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 leading-relaxed">${escapeHtml(stopNote)}</p>
             ${fieldNoteHtml}
-            ${legLink(stop, "tap-btn mt-2 w-full py-2.5 rounded-xl border border-blue-300 bg-blue-50 text-blue-800 text-xs font-extrabold flex items-center justify-center")}
+            ${legLink(stop, "tap-btn mt-2 w-full py-2.5 rounded-xl border border-yellow-300 bg-yellow-100 text-red-600 text-xs font-extrabold flex items-center justify-center")}
             ${actionsHtml}
           </div>
         `;
