@@ -24,7 +24,7 @@ const I18N = {
         rNavBtn: "開始導航到這站",
         rNextBadge: "👉 下一站目標",
         rDoneBadge: "✅ 已到達",
-        rMarkDone: "標記已到達",
+        rMarkDone: "已到達(挑戰下一站)",
         rUndoDone: "取消到達",
         rResetBtn: "↺ 清除本日「已到達」勾選紀錄",
         rResetConfirm: "再按一次確認清除本日紀錄",
@@ -137,7 +137,7 @@ const I18N = {
         rNavBtn: "이 지점으로 길안내 시작",
         rNextBadge: "👉 다음 목표 지점",
         rDoneBadge: "✅ 도착 완료",
-        rMarkDone: "도착 체크",
+        rMarkDone: "도착(다음 지점 도전)",
         rUndoDone: "체크 취소",
         rResetBtn: "↺ 금일 도착 체크 초기화",
         rResetConfirm: "한 번 더 눌러 초기화 확인",
@@ -409,23 +409,23 @@ let riderResetArmed = false;
 
             ${adminNoteHtml}
 
-            ${legLink(stop, "big-btn mt-3 w-full py-3 rounded-2xl border-2 border-yellow-300 bg-yellow-100 text-red-600 text-sm font-black flex items-center justify-center")}
+            ${legLink(stop, "big-btn mt-3 w-full py-3 rounded-2xl border-2 border-yellow-300 bg-yellow-100 text-red-600 text-base sm:text-lg font-black flex items-center justify-center")}
 
             <div class="mt-3.5 flex items-stretch gap-2">
-              <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="big-btn flex-1 py-4 px-4 rounded-2xl ${navBtnStyle} text-base sm:text-lg font-black flex items-center justify-center gap-2">
-                <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              ${idx === 0 ? "" : `<a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="big-btn flex-[3] min-w-0 py-4 px-1.5 rounded-2xl ${navBtnStyle} text-base sm:text-lg font-black flex items-center justify-center gap-1 text-center break-keep">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                 </svg>
                 <span>${t("rNavBtn")}</span>
-              </a>
-              <button onclick="toggleRiderStopDone('${stop.id}')" class="big-btn px-3.5 rounded-2xl border-2 text-xs font-black flex flex-col items-center justify-center shrink-0 min-w-[78px] ${
+              </a>`}
+              <button onclick="toggleRiderStopDone('${stop.id}')" class="big-btn px-1.5 py-2.5 rounded-2xl border-2 text-sm font-black flex flex-col items-center justify-center text-center min-w-0 ${idx === 0 ? "flex-1" : "flex-[2]"} ${
                 isDone
                   ? "bg-emerald-100 border-emerald-400 text-emerald-900"
                   : "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
               }">
                 <span class="text-lg leading-none mb-0.5">${isDone ? "↩" : "✓"}</span>
-                <span>${isDone ? t("rUndoDone") : t("rMarkDone")}</span>
+                <span>${isDone ? t("rUndoDone") : t("rMarkDone").replace("(", "<br>(")}</span>
               </button>
             </div>
           </article>
