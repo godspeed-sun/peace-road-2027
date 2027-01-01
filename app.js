@@ -424,8 +424,8 @@ let riderResetArmed = false;
                   ? "bg-emerald-100 border-emerald-400 text-emerald-900"
                   : "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
               }">
-                <span class="text-lg leading-none mb-0.5">${isDone ? "↩" : "✓"}</span>
-                <span>${isDone ? t("rUndoDone") : t("rMarkDone").replace("(", "<br>(")}</span>
+                <span><span class="mr-1">${isDone ? "↩" : "✓"}</span>${isDone ? t("rUndoDone") : t("rMarkDone").split("(")[0]}</span>
+                ${isDone ? "" : `<span>(${t("rMarkDone").split("(")[1]}</span>`}
               </button>
             </div>
           </article>
