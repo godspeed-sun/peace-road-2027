@@ -1333,6 +1333,8 @@ let riderResetArmed = false;
             <input value="${escapeHtml(dayObj.routeUrl || "")}" onchange="updateDayField(${dayIdx}, 'routeUrl', this.value.trim())" class="w-full rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs" />
           </div>
 
+          <p class="text-[11px] font-bold text-slate-500">改某站的原訂時間或停留分鐘，後面各站會自動順移。</p>
+
           <div class="space-y-3">
             ${dayObj.stops.map((s, sIdx) => `
               <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50 space-y-2.5">
@@ -1537,13 +1539,25 @@ let riderResetArmed = false;
       saveState(); renderCommand(); showToast(t("toastSaved"));
     }
 
+    // 改原訂時間或停留分鐘，後面各站一起順移（騎車時間維持不變）
     function updateStopField(stopIdx, field, val) {
       const day = getActiveDayObj();
-      day.stops[stopIdx][field] = val;
-      if (field === "lat" || field === "lng") day.stops[stopIdx].legUrl = "";
-      if (field === "planned" && stopIdx === 0) {
-        const item = state.logistics9Days.find(l => l.dayId === day.dayId);
-        if (item) item.departTime = val;
+      const stop = day.stops[stopIdx];
+      if (field === "planned") {
+        if (!val) return;
+        shiftFrom(day, stopIdx, val, true);
+      } else {
+        if (field === "stay") {
+          val = Math.max(0, val || 0);
+          const delta = val - (Number(stop.stay) || 0);
+          day.stops.slice(stopIdx + 1).forEach(s => { s.planned = toHHMM(toMins(s.planned) + delta); });
+        }
+        stop[field] = val;
+        if (field === "lat" || field === "lng") stop.legUrl = "";
+      }
+      // 只更新時間欄，不重畫表單，避免游標跳走
+      if (field === "planned" || field === "stay") {
+        document.querySelectorAll(`input[onchange*="'planned'"]`).forEach((el, i) => { if (i !== stopIdx) el.value = day.stops[i].planned; });
       }
       saveState(); renderCommand(); showToast(t("toastSaved"));
     }
